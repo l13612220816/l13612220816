@@ -1,0 +1,709 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes">
+    <title>智能名片与扫码工具 - 三合一标签页</title>
+    <!-- 引入 QRCode.js 库用于生成二维码 -->
+    <script src="https://cdn.jsdelivr.net/npm/qrcodejs@1.0.0/qrcode.min.js"></script>
+    <!-- 引入 Instascan 库用于摄像头扫码 (轻量级) -->
+    <script src="https://cdn.jsdelivr.net/npm/instascan@1.0.0/instascan.min.js"></script>
+    <style>
+        * {
+            box-sizing: border-box;
+            font-family: system-ui, 'Segoe UI', 'Helvetica Neue', sans-serif;
+        }
+        body {
+            background: #f1f5f9;
+            margin: 0;
+            padding: 20px;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+        }
+        .app-container {
+            max-width: 1200px;
+            width: 100%;
+            background: white;
+            border-radius: 32px;
+            box-shadow: 0 20px 35px -12px rgba(0,0,0,0.15);
+            overflow: hidden;
+            transition: all 0.2s;
+        }
+        /* tab 样式 */
+        .tabs {
+            display: flex;
+            background: #ffffff;
+            border-bottom: 1px solid #e2e8f0;
+            padding: 0 24px;
+            gap: 8px;
+        }
+        .tab-btn {
+            background: transparent;
+            border: none;
+            padding: 16px 24px;
+            font-size: 1rem;
+            font-weight: 600;
+            color: #475569;
+            cursor: pointer;
+            transition: 0.2s;
+            border-bottom: 3px solid transparent;
+        }
+        .tab-btn.active {
+            color: #3b82f6;
+            border-bottom-color: #3b82f6;
+        }
+        .tab-content {
+            display: none;
+            padding: 28px 32px;
+            animation: fade 0.2s ease;
+        }
+        .tab-content.active {
+            display: block;
+        }
+        @keyframes fade {
+            from { opacity: 0; transform: translateY(6px);}
+            to { opacity: 1; transform: translateY(0);}
+        }
+        /* 表单与卡片 */
+        .form-group {
+            margin-bottom: 20px;
+        }
+        label {
+            display: block;
+            font-weight: 500;
+            margin-bottom: 8px;
+            color: #1e293b;
+        }
+        input, textarea {
+            width: 100%;
+            padding: 12px 16px;
+            border: 1px solid #cbd5e1;
+            border-radius: 20px;
+            font-size: 0.95rem;
+            transition: 0.2s;
+            background: #fefefe;
+        }
+        input:focus, textarea:focus {
+            outline: none;
+            border-color: #3b82f6;
+            box-shadow: 0 0 0 3px rgba(59,130,246,0.2);
+        }
+        button {
+            background: #3b82f6;
+            color: white;
+            border: none;
+            padding: 10px 20px;
+            border-radius: 40px;
+            font-weight: 500;
+            cursor: pointer;
+            transition: 0.2s;
+            font-size: 0.9rem;
+        }
+        button:hover {
+            background: #2563eb;
+            transform: scale(0.98);
+        }
+        .secondary-btn {
+            background: #f1f5f9;
+            color: #1e293b;
+            border: 1px solid #cbd5e1;
+        }
+        .secondary-btn:hover {
+            background: #e2e8f0;
+        }
+        .card {
+            background: #f8fafc;
+            border-radius: 24px;
+            padding: 20px;
+            margin-top: 20px;
+            border: 1px solid #e2edff;
+        }
+        .qr-placeholder {
+            display: flex;
+            justify-content: center;
+            margin: 20px 0;
+        }
+        #qrcode {
+            display: inline-block;
+            background: white;
+            padding: 12px;
+            border-radius: 20px;
+            box-shadow: 0 6px 14px rgba(0,0,0,0.05);
+        }
+        .info-badge {
+            background: #eef2ff;
+            padding: 8px 14px;
+            border-radius: 40px;
+            font-size: 0.8rem;
+            color: #1e40af;
+        }
+        .friend-stats {
+            background: #e6f7e6;
+            border-left: 5px solid #10b981;
+            padding: 10px 16px;
+            border-radius: 20px;
+            margin-bottom: 20px;
+        }
+        .list-container {
+            max-height: 280px;
+            overflow-y: auto;
+            border: 1px solid #e2e8f0;
+            border-radius: 24px;
+            background: white;
+        }
+        .list-item {
+            padding: 12px 16px;
+            border-bottom: 1px solid #f0f0f0;
+            font-family: monospace;
+            font-size: 0.85rem;
+            display: flex;
+            justify-content: space-between;
+        }
+        .flex-between {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            flex-wrap: wrap;
+            gap: 12px;
+        }
+        .scan-region {
+            text-align: center;
+        }
+        video {
+            width: 100%;
+            max-width: 480px;
+            border-radius: 28px;
+            border: 1px solid #ccc;
+            background: #000;
+            margin: 0 auto;
+        }
+        .btn-group {
+            display: flex;
+            gap: 12px;
+            flex-wrap: wrap;
+            margin-top: 16px;
+        }
+        hr {
+            margin: 20px 0;
+        }
+        .code-snippet {
+            background: #f1f5f9;
+            padding: 6px 12px;
+            border-radius: 20px;
+            font-size: 0.75rem;
+            word-break: break-all;
+        }
+        @media (max-width: 640px) {
+            .tab-content {
+                padding: 20px;
+            }
+            .tabs {
+                padding: 0 8px;
+            }
+            .tab-btn {
+                padding: 12px 12px;
+                font-size: 0.85rem;
+            }
+        }
+    </style>
+</head>
+<body>
+<div class="app-container">
+    <div class="tabs">
+        <button class="tab-btn active" data-tab="tab1">📇 我的名片</button>
+        <button class="tab-btn" data-tab="tab2">🔗 名片二维码</button>
+        <button class="tab-btn" data-tab="tab3">📸 扫码记录</button>
+    </div>
+
+    <!-- Tab 1: 输入公司、称谓、职位、电邮，保存本地缓存并生成唯一ID -->
+    <div id="tab1" class="tab-content active">
+        <h2>✨ 创建你的数字名片</h2>
+        <div class="form-group">
+            <label>公司名称</label>
+            <input type="text" id="company" placeholder="例：云创科技" autocomplete="off">
+        </div>
+        <div class="form-group">
+            <label>称谓</label>
+            <input type="text" id="title" placeholder="例：张经理 / 李总监">
+        </div>
+        <div class="form-group">
+            <label>职位</label>
+            <input type="text" id="position" placeholder="例：市场总监">
+        </div>
+        <div class="form-group">
+            <label>电子邮箱</label>
+            <input type="email" id="email" placeholder="your@company.com">
+        </div>
+        <div class="btn-group">
+            <button id="saveInfoBtn">💾 保存信息 & 生成ID</button>
+            <button id="clearFormBtn" class="secondary-btn">🗑️ 清空表单</button>
+        </div>
+        <div id="savedStatus" class="card" style="display: none;">
+            <div class="flex-between">
+                <span>✅ 已保存到本地缓存</span>
+                <span class="info-badge" id="displayUniqueId">唯一ID: --</span>
+            </div>
+            <div class="code-snippet" id="infoSummary"></div>
+        </div>
+    </div>
+
+    <!-- Tab 2: 根据缓存的信息生成二维码，带地址及参数 p1 = 输入的信息 (json结构) -->
+    <div id="tab2" class="tab-content">
+        <h2>📲 生成分享二维码</h2>
+        <p>二维码内容为当前地址 + 参数 <code>p1</code> (包含你保存的公司/称谓/职位/电邮+唯一ID) </p>
+        <div class="card">
+            <div class="flex-between">
+                <strong>当前名片数据预览</strong>
+                <button id="refreshQrBtn" class="secondary-btn">🔄 刷新二维码</button>
+            </div>
+            <div id="previewProfile" class="code-snippet" style="margin: 12px 0;">未加载或未保存名片</div>
+            <div class="qr-placeholder" id="qrcode"></div>
+            <div id="qrNote" class="info-badge" style="text-align: center; display: block;">请先在Tab1保存名片信息</div>
+        </div>
+    </div>
+
+    <!-- Tab 3: 扫码功能 & 记录 p1 信息显示列表 + 同时扫码时传递 p2 参数记录朋友列表 -->
+    <div id="tab3" class="tab-content">
+        <h2>📡 扫码器 & 朋友列表</h2>
+        <div class="friend-stats" id="friendStatsDisplay">
+            👥 朋友数量: <span id="friendCount">0</span> &nbsp;| 点击导出CSV
+            <button id="exportFriendsCsv" class="secondary-btn" style="margin-left: 10px;">📎 导出朋友列表(CSV)</button>
+        </div>
+        <div class="list-container" style="max-height: 180px;">
+            <div id="friendListContainer" style="padding: 8px;">暂无朋友记录</div>
+        </div>
+        <hr />
+        <h3>🔍 扫描二维码 (自动记录p2与p1)</h3>
+        <div class="scan-region">
+            <video id="previewCamera" style="width:100%; max-width:400px; border-radius: 20px;"></video>
+            <div class="btn-group">
+                <button id="startScanBtn">📷 启动摄像头扫码</button>
+                <button id="stopScanBtn" class="secondary-btn">⏹️ 停止扫码</button>
+            </div>
+            <p class="info-badge" style="margin-top:12px;">扫码后，自动记录p2参数(当前设备标识) 并提取二维码中p1的数据存入扫码列表，相同p2仅记录一次至朋友列表。</p>
+        </div>
+        <hr />
+        <div class="flex-between">
+            <h3>📋 已扫码记录(p1明细列表)</h3>
+            <button id="exportScanCsv" class="secondary-btn">📎 导出扫码记录CSV</button>
+        </div>
+        <div class="list-container" style="max-height: 220px;">
+            <div id="scanListContainer">暂无扫码记录</div>
+        </div>
+    </div>
+</div>
+
+<script>
+    // ---------- 存储 Key ----------
+    const STORAGE_MY_CARD = 'my_digital_card';      // 存储名片对象 { id, company, title, position, email }
+    const STORAGE_FRIENDS = 'p2_friends_list';      // 朋友列表: 存储 { p2, firstSeenTime }
+    const STORAGE_SCAN_RECORDS = 'p1_scan_records'; // 扫码记录列表存储: { p1, p2, scannedAt, decodedData }
+    
+    // 辅助函数: 生成唯一ID (简单uuid)
+    function generateUniqueId() {
+        return 'card_' + Date.now() + '_' + Math.random().toString(36).substring(2, 10);
+    }
+    
+    // 获取当前页面的基地址 (用于生成带参数的url)
+    function getBaseUrl() {
+        return window.location.href.split('?')[0];
+    }
+    
+    // 将名片对象编码为 p1 字符串 (JSON 字符串, 便于二维码携带)
+    function encodeP1FromCard(card) {
+        if (!card) return '';
+        const payload = {
+            id: card.id,
+            company: card.company,
+            title: card.title,
+            position: card.position,
+            email: card.email
+        };
+        return encodeURIComponent(JSON.stringify(payload));
+    }
+    
+    // 从编码的 p1 字符串解码名片信息对象
+    function decodeP1ToCard(p1Encoded) {
+        try {
+            const jsonStr = decodeURIComponent(p1Encoded);
+            return JSON.parse(jsonStr);
+        } catch(e) {
+            console.warn("p1解析失败", e);
+            return null;
+        }
+    }
+    
+    // 生成二维码 (基于tab2当前缓存名片)
+    let currentQr = null;
+    function generateQRForCard(card) {
+        const qrContainer = document.getElementById('qrcode');
+        if (!qrContainer) return;
+        if (currentQr) {
+            qrContainer.innerHTML = '';
+        }
+        if (!card || !card.id) {
+            document.getElementById('qrNote').innerText = '⚠️ 请先在Tab1保存名片信息后生成二维码';
+            qrContainer.innerHTML = '<div style="color:#9ca3af;">暂无有效名片数据</div>';
+            return;
+        }
+        const p1Value = encodeP1FromCard(card);
+        if (!p1Value) {
+            qrContainer.innerHTML = '<div style="color:#ef4444;">编码失败</div>';
+            return;
+        }
+        const fullUrl = getBaseUrl() + '?p1=' + p1Value;
+        // 使用 QRCode 库
+        try {
+            currentQr = new QRCode(qrContainer, {
+                text: fullUrl,
+                width: 200,
+                height: 200,
+                colorDark: "#000000",
+                colorLight: "#ffffff",
+                correctLevel: QRCode.CorrectLevel.H
+            });
+            document.getElementById('qrNote').innerText = '✅ 二维码已生成, 包含您的名片信息(p1)';
+        } catch(err) {
+            console.error(err);
+            qrContainer.innerHTML = '<div style="color:red;">生成失败, 刷新页面重试</div>';
+        }
+    }
+    
+    // 保存名片数据到本地缓存
+    function saveCardToLocal(card) {
+        localStorage.setItem(STORAGE_MY_CARD, JSON.stringify(card));
+    }
+    
+    function loadCardFromLocal() {
+        const raw = localStorage.getItem(STORAGE_MY_CARD);
+        if (raw) {
+            try {
+                return JSON.parse(raw);
+            } catch(e) { return null; }
+        }
+        return null;
+    }
+    
+    // 更新Tab1显示状态
+    function updateTab1Status(card) {
+        if (card && card.id) {
+            document.getElementById('savedStatus').style.display = 'block';
+            document.getElementById('displayUniqueId').innerText = `唯一ID: ${card.id}`;
+            document.getElementById('infoSummary').innerHTML = `🏢 ${card.company || '未填'} | 称谓:${card.title || '-'} | 职位:${card.position || '-'} | 邮箱:${card.email || '-'}`;
+        } else {
+            document.getElementById('savedStatus').style.display = 'none';
+        }
+    }
+    
+    // 刷新tab2预览
+    function updateTab2Preview() {
+        const card = loadCardFromLocal();
+        const previewDiv = document.getElementById('previewProfile');
+        if (card && card.id) {
+            previewDiv.innerHTML = `ID:${card.id}<br>🏢${card.company} | ${card.title} | ${card.position} | 📧${card.email}`;
+            generateQRForCard(card);
+        } else {
+            previewDiv.innerHTML = '❌ 未找到名片缓存，请前往Tab1填写并保存。';
+            const qrContainer = document.getElementById('qrcode');
+            if(qrContainer) qrContainer.innerHTML = '<div>无数据</div>';
+            document.getElementById('qrNote').innerText = '请先在Tab1保存名片信息';
+        }
+    }
+    
+    // ------ 朋友列表 基于 p2 去重记录 ------
+    function getFriendsList() {
+        const raw = localStorage.getItem(STORAGE_FRIENDS);
+        if (raw) {
+            try { return JSON.parse(raw); } catch(e) { return []; }
+        }
+        return [];
+    }
+    
+    function saveFriendsList(friends) {
+        localStorage.setItem(STORAGE_FRIENDS, JSON.stringify(friends));
+    }
+    
+    // 添加朋友 (p2) : 相同 p2 只记录一次
+    function addFriendByP2(p2Value) {
+        if (!p2Value || p2Value.trim() === '') return false;
+        const friends = getFriendsList();
+        const exists = friends.some(f => f.p2 === p2Value);
+        if (!exists) {
+            friends.push({
+                p2: p2Value,
+                firstSeenTime: new Date().toISOString()
+            });
+            saveFriendsList(friends);
+            renderFriendListUI();
+            return true;
+        }
+        return false;
+    }
+    
+    function renderFriendListUI() {
+        const friends = getFriendsList();
+        const container = document.getElementById('friendListContainer');
+        const countSpan = document.getElementById('friendCount');
+        countSpan.innerText = friends.length;
+        if (friends.length === 0) {
+            container.innerHTML = '<div style="padding: 12px; color:#6c757d;">暂无朋友 (p2记录)</div>';
+            return;
+        }
+        container.innerHTML = '';
+        friends.forEach(f => {
+            const div = document.createElement('div');
+            div.className = 'list-item';
+            div.innerHTML = `<span>🔖 p2: ${f.p2}</span><span style="font-size:0.7rem;">${new Date(f.firstSeenTime).toLocaleString()}</span>`;
+            container.appendChild(div);
+        });
+    }
+    
+    // ----- 扫码记录列表 (存储扫描到的p1数据以及p2来源) -----
+    function getScanRecords() {
+        const raw = localStorage.getItem(STORAGE_SCAN_RECORDS);
+        if (raw) {
+            try { return JSON.parse(raw); } catch(e) { return []; }
+        }
+        return [];
+    }
+    
+    function saveScanRecords(records) {
+        localStorage.setItem(STORAGE_SCAN_RECORDS, JSON.stringify(records));
+    }
+    
+    function addScanRecord(p1Raw, p2Source, decodedInfo = null) {
+        // p1Raw 是完整的 p1 参数字符串 (经过encode的) 或解码对象为了展示可读
+        const records = getScanRecords();
+        let displaySummary = '';
+        let cardObj = null;
+        if (p1Raw) {
+            const decodedCard = decodeP1ToCard(p1Raw);
+            if (decodedCard) {
+                cardObj = decodedCard;
+                displaySummary = `${decodedCard.company || '未知公司'} / ${decodedCard.title || '称谓'} / ${decodedCard.position || '职位'} (ID:${decodedCard.id})`;
+            } else {
+                displaySummary = p1Raw.substring(0, 80);
+            }
+        }
+        records.unshift({   // 新记录在前
+            id: Date.now() + '_' + Math.random().toString(36).substr(2, 4),
+            p1Encoded: p1Raw,
+            p2: p2Source || '(直接扫码)',
+            scannedAt: new Date().toISOString(),
+            readableData: displaySummary,
+            rawCard: cardObj
+        });
+        saveScanRecords(records);
+        renderScanListUI();
+    }
+    
+    function renderScanListUI() {
+        const records = getScanRecords();
+        const container = document.getElementById('scanListContainer');
+        if (records.length === 0) {
+            container.innerHTML = '<div style="padding:12px; color:#6c757d;">暂无扫码记录 (扫描带p1参数的二维码后将显示)</div>';
+            return;
+        }
+        container.innerHTML = '';
+        records.forEach(rec => {
+            const div = document.createElement('div');
+            div.className = 'list-item';
+            div.style.flexDirection = 'column';
+            div.style.alignItems = 'flex-start';
+            div.innerHTML = `
+                <div style="width:100%; display:flex; justify-content:space-between;"><strong>📌 名片摘要:</strong> ${rec.readableData || '解析内容'}</div>
+                <div style="font-size:0.7rem; color:gray;">p2来源: ${rec.p2 || '无'} | 时间: ${new Date(rec.scannedAt).toLocaleString()}</div>
+                <div style="font-size:0.65rem; word-break:break-all;">p1原始: ${rec.p1Encoded ? rec.p1Encoded.substring(0, 60) + (rec.p1Encoded.length>60? '...':'') : '无'}</div>
+            `;
+            container.appendChild(div);
+        });
+    }
+    
+    // 导出朋友列表为 CSV
+    function exportFriendsToCSV() {
+        const friends = getFriendsList();
+        if(friends.length === 0) { alert("无朋友记录"); return; }
+        let csvRows = [["p2", "首次记录时间"]];
+        for (let f of friends) {
+            csvRows.push([f.p2, f.firstSeenTime]);
+        }
+        const csvContent = csvRows.map(row => row.map(cell => `"${cell}"`).join(",")).join("\n");
+        downloadCSV(csvContent, "friends_list.csv");
+    }
+    
+    function exportScanRecordsToCSV() {
+        const scans = getScanRecords();
+        if(scans.length === 0) { alert("无扫码记录"); return; }
+        let csvRows = [["时间戳", "p2来源", "名片信息摘要", "p1编码串"]];
+        for (let s of scans) {
+            csvRows.push([s.scannedAt, s.p2 || '', s.readableData || '', s.p1Encoded || '']);
+        }
+        const csvContent = csvRows.map(row => row.map(cell => `"${String(cell).replace(/"/g, '""')}"`).join(",")).join("\n");
+        downloadCSV(csvContent, "scan_records.csv");
+    }
+    
+    function downloadCSV(content, filename) {
+        const blob = new Blob(["\uFEFF" + content], {type: "text/csv;charset=utf-8;"});
+        const link = document.createElement("a");
+        const url = URL.createObjectURL(blob);
+        link.href = url;
+        link.setAttribute("download", filename);
+        document.body.appendChild(link);
+        link.click();
+        document.body.removeChild(link);
+        URL.revokeObjectURL(url);
+    }
+    
+    // ---------- 处理打开网页时 URL 参数 p2 并记录朋友列表，并检测 p1 用于显示可选？需求: 如果有参数p2, 记录p2到朋友列表，相同p2只记录一次，同时显示列表
+    // 另外如果存在 p1 参数时是否自动记录扫码列表? 题目: “当网页打开时, 如果有参数p2, 记录p2第信息到盆友列表，相同p2只记录一次，显示盆友的数量及列表”
+    // 同时tab3扫码时会将输入的信息以参数p2带过去，记录p1信息。为了适配p2识别，我们处理url参数
+    function handleInitialUrlParams() {
+        const urlParams = new URLSearchParams(window.location.search);
+        const p2Param = urlParams.get('p2');
+        if (p2Param && p2Param.trim() !== '') {
+            addFriendByP2(p2Param);
+        }
+        // 额外: 如果url包含p1，是否记录一次扫码？根据逻辑，主人打开自己的带p1的分享链接不算扫码记录，但酌情实现，为了符合要求不主动记录p1，仅对扫码器主动扫码录入。
+        // 符合 "Tab3 扫码时将输入的信息以参数p2带过去，同时记录二维码参数p1的信息"
+        // 二维码扫码动作触发时记录p1和当前生成/输入的p2。
+    }
+    
+    // 摄像头扫码实例
+    let scanner = null;
+    let scanActive = false;
+    const videoElement = document.getElementById('previewCamera');
+    
+    function initScanner() {
+        if (scanner) {
+            try { scanner.stop(); } catch(e) {}
+        }
+        scanner = new Instascan.Scanner({ video: videoElement, mirror: false });
+        scanner.addListener('scan', function(content) {
+            // content 是扫描到的完整 URL 字符串
+            console.log("扫描内容:", content);
+            try {
+                let url = new URL(content);
+                let p1Param = url.searchParams.get('p1');
+                let p2FromScan = url.searchParams.get('p2'); // 也许二维码包含p2？但如果对方带参扫描，我们扫描时记录额外参数
+                // 根据需求: 扫码时将输入的信息以参数 p2 带过去，同时记录二维码参数 p1 的信息。
+                // 本工具在扫描时，我们让用户手动输入“p2标识”（代表当前扫码人的身份），这样做更符合实际: 每个扫码者可以输入一个p2（例如手机号/昵称）
+                // 但为了简洁并满足同时记录p1及p2: 设计一个弹出框询问“请输入您的p2标识(用于朋友列表)”
+                let userP2 = prompt("扫码成功! 请输入您的称呼/ID作为p2（朋友记录）:", "访客_" + Math.floor(Math.random()*1000));
+                if (!userP2) userP2 = "anonymous_" + Date.now();
+                if (p1Param) {
+                    // 记录朋友列表 (p2去重)
+                    addFriendByP2(userP2);
+                    // 记录扫码列表 (记录p1信息)
+                    addScanRecord(p1Param, userP2);
+                    alert(`已记录名片信息: ${p1Param.substring(0, 50)} , 朋友p2:${userP2}`);
+                } else {
+                    alert("扫描的二维码不包含p1参数，无法提取名片信息，仅记录p2?");
+                    addFriendByP2(userP2);
+                }
+            } catch(e) {
+                console.error("解析url出错", e);
+                alert("无法解析二维码内容，请确保二维码包含完整url及p1参数");
+            }
+        });
+    }
+    
+    function startScan() {
+        if (!scanner) initScanner();
+        Instascan.Camera.getCameras().then(function(cameras) {
+            if (cameras.length > 0) {
+                scanner.start(cameras[0]).then(() => {
+                    scanActive = true;
+                    console.log("摄像头启动");
+                }).catch(err => {
+                    alert("无法启动摄像头:" + err);
+                });
+            } else {
+                alert("未检测到摄像头设备");
+            }
+        }).catch(err => alert("获取摄像头失败: "+err));
+    }
+    
+    function stopScan() {
+        if (scanner && scanActive) {
+            scanner.stop();
+            scanActive = false;
+        }
+    }
+    
+    // ---- 初始化界面, 绑定事件 ----
+    document.addEventListener('DOMContentLoaded', () => {
+        // 加载已有名片数据
+        const existingCard = loadCardFromLocal();
+        if (existingCard && existingCard.id) {
+            updateTab1Status(existingCard);
+            // 填充表单
+            document.getElementById('company').value = existingCard.company || '';
+            document.getElementById('title').value = existingCard.title || '';
+            document.getElementById('position').value = existingCard.position || '';
+            document.getElementById('email').value = existingCard.email || '';
+        } else {
+            updateTab1Status(null);
+        }
+        renderFriendListUI();
+        renderScanListUI();
+        handleInitialUrlParams();  // 处理p2参数，记录朋友列表
+        
+        // Tab1 保存逻辑
+        document.getElementById('saveInfoBtn').addEventListener('click', () => {
+            const company = document.getElementById('company').value.trim();
+            const title = document.getElementById('title').value.trim();
+            const position = document.getElementById('position').value.trim();
+            const email = document.getElementById('email').value.trim();
+            if (!company && !title && !position && !email) {
+                alert("请至少填写一项信息");
+                return;
+            }
+            let card = loadCardFromLocal();
+            let id = (card && card.id) ? card.id : generateUniqueId();
+            const newCard = { id, company, title, position, email };
+            saveCardToLocal(newCard);
+            updateTab1Status(newCard);
+            updateTab2Preview();  // 刷新二维码区域
+            alert("名片已保存！唯一ID: "+id);
+        });
+        document.getElementById('clearFormBtn').addEventListener('click', () => {
+            document.getElementById('company').value = '';
+            document.getElementById('title').value = '';
+            document.getElementById('position').value = '';
+            document.getElementById('email').value = '';
+        });
+        // Tab2 刷新二维码按钮
+        document.getElementById('refreshQrBtn').addEventListener('click', () => {
+            updateTab2Preview();
+        });
+        // 初始化Tab2预览
+        updateTab2Preview();
+        
+        // Tab3 导出
+        document.getElementById('exportFriendsCsv').addEventListener('click', exportFriendsToCSV);
+        document.getElementById('exportScanCsv').addEventListener('click', exportScanRecordsToCSV);
+        document.getElementById('startScanBtn').addEventListener('click', startScan);
+        document.getElementById('stopScanBtn').addEventListener('click', stopScan);
+        
+        // 标签页切换
+        const tabs = document.querySelectorAll('.tab-btn');
+        const contents = document.querySelectorAll('.tab-content');
+        tabs.forEach(btn => {
+            btn.addEventListener('click', () => {
+                const tabId = btn.getAttribute('data-tab');
+                tabs.forEach(b => b.classList.remove('active'));
+                btn.classList.add('active');
+                contents.forEach(c => c.classList.remove('active'));
+                document.getElementById(tabId).classList.add('active');
+                if (tabId === 'tab3') {
+                    // 不做额外操作
+                }
+                if(tabId === 'tab2') updateTab2Preview();
+            });
+        });
+    });
+</script>
+</body>
+</html>
